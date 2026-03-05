@@ -1,0 +1,132 @@
+//@version=6
+strategy(title="GPR-A TSLA 4H Optimized", overlay=true, initial_capital=10000, default_qty_type=strategy.percent_of_equity, default_qty_value=20, commission_type=strategy.commission.percent, commission_value=0.1)
+
+// =========================================================================
+// 1. LOOSENED INPUT PARAMETERS (Optimized for TSLA 4H)
+// =========================================================================
+gpr_window = input.int(30, "GPR Window (Expanded for macro trend)", group="GPR Settings")
+length_scale = input.float(1.5, "RBF Length Scale", step=0.1, group="GPR Settings")
+sigma_normal = input.float(1.0, "Sigma Base", step=0.1, group="GPR Settings")
+
+atr_period = input.int(14, "ATR Period", group="Market Regimes")
+adx_period = input.int(14, "ADX Period", group="Market Regimes")
+adx_threshold = input.float(20, "ADX Trend Threshold (Lowered to catch earlier)", group="Market Regimes")
+
+macd_fast = input.int(12, "MACD Fast", group="Signal Filters")
+macd_slow = input.int(26, "MACD Slow", group="Signal Filters")
+macd_signal = input.int(9, "MACD Signal", group="Signal Filters")
+
+// Disabled tight RSI/Confidence filters by default to increase trade frequency
+use_bcvi = input.bool(false, "Use Strict BCVI (RSI) Filter", group="Signal Filters") 
+use_conf_filter = input.bool(false, "Use Strict Confidence Filter", group="Signal Filters")
+
+// =========================================================================
+// 2. DYNAMIC ATR-BASED EXITS (Fixing the Risk/Reward)
+// =========================================================================
+tp1_atr_mult = input.float(2.0, "TP1 ATR Multiplier (Target 1)", step=0.5, group="Take Profit")
+tp2_atr_mult = input.float(4.5, "TP2 ATR Multiplier (Target 2)", step=0.5, group="Take Profit")
+tp3_trail_atr = input.float(3.0, "TP3 Trailing ATR Distance", step=0.5, group="Take Profit")
+
+sl_atr_mult = input.float(2.5, "Stop Loss ATR Multiplier", step=0.1, group="Stop Loss")
+
+tp1_qty_pct = input.float(33.0, "TP1 Close % of Position", group="Take Profit")
+tp2_qty_pct = input.float(50.0, "TP2 Close % of Position", group="Take Profit")
+
+// =========================================================================
+// 3. GPR & INDICATOR MATH
+// =========================================================================
+gpr_smooth(src, window, sigma, length_scale) =>
+    x_vals = array.new_float()
+    y_vals = array.new_float()
+    for i = 0 to window - 1
+        array.push(x_vals, i)
+        array.push(y_vals, src[i])
+
+    K = matrix.new<float>(window, window)
+    for i = 0 to window - 1
+        for j = 0 to window - 1
+            dist = array.get(x_vals, i) - array.get(x_vals, j)
+            matrix.set(K, i, j, math.exp(-0.5 * dist * dist / (length_scale * length_scale)))
+
+    for i = 0 to window - 1
+        matrix.set(K, i, i, matrix.get(K, i, i) + sigma * sigma + 1e-6)
+
+    invK = matrix.inv(K)
+    y_mat = matrix.new<float>(window, 1)
+    for i = 0 to window - 1
+        matrix.set(y_mat, i, 0, array.get(y_vals, i))
+
+    alpha = matrix.mult(invK, y_mat)
+
+    Ks = matrix.new<float>(1, window)
+    for j = 0 to window - 1
+        dist = (window - 1) - array.get(x_vals, j)
+        matrix.set(Ks, 0, j, math.exp(-0.5 * dist * dist / (length_scale * length_scale)))
+
+    out = matrix.get(matrix.mult(Ks, alpha), 0, 0)
+
+    fitted_mat = matrix.mult(K, alpha)
+    sum_abs_err = 0.0
+    for i = 0 to window - 1
+        sum_abs_err += math.abs(matrix.get(fitted_mat, i, 0) - array.get(y_vals, i))
+    
+    [out, sum_abs_err / window]
+
+src = close
+atr = ta.atr(atr_period)
+[di_plus, di_minus, adx] = ta.dmi(adx_period, adx_period)
+is_trend = adx >= adx_threshold
+
+var float out = na
+var float gpr_mae_val = na
+
+if bar_index >= gpr_window + 10 and (barstate.isconfirmed or barstate.islast)
+    [gpr_out, gpr_mae] = gpr_smooth(src, gpr_window, sigma_normal, length_scale)
+    out := gpr_out
+    gpr_mae_val := gpr_mae
+else
+    out := out[1]
+    gpr_mae_val := gpr_mae_val[1]
+
+upper = out + gpr_mae_val
+lower = out - gpr_mae_val
+
+[macd_line, signal_line, _] = ta.macd(src, macd_fast, macd_slow, macd_signal)
+
+bool long_cond = src > upper and out > out[1] and ta.crossover(macd_line, signal_line) and is_trend
+bool short_cond = src < lower and out < out[1] and ta.crossunder(macd_line, signal_line) and is_trend
+
+// =========================================================================
+// 4. EXECUTION LAYER (Dynamic ATR Targeting)
+// =========================================================================
+float trade_qty = (strategy.equity * 0.20) / src // Standardized 20% position size
+
+if long_cond and strategy.position_size == 0
+    strategy.entry("Long", strategy.long, qty=trade_qty)
+if short_cond and strategy.position_size == 0
+    strategy.entry("Short", strategy.short, qty=trade_qty)
+
+if strategy.position_size > 0
+    sl_price = strategy.position_avg_price - (atr * sl_atr_mult)
+    tp1_price = strategy.position_avg_price + (atr * tp1_atr_mult)
+    tp2_price = strategy.position_avg_price + (atr * tp2_atr_mult)
+    
+    strategy.exit("TP1", "Long", qty_percent=tp1_qty_pct, limit=tp1_price, stop=sl_price)
+    strategy.exit("TP2", "Long", qty_percent=tp2_qty_pct, limit=tp2_price, stop=sl_price)
+    strategy.exit("TP3", "Long", trail_price=close, trail_offset=(atr * tp3_trail_atr), stop=sl_price)
+
+else if strategy.position_size < 0
+    sl_price = strategy.position_avg_price + (atr * sl_atr_mult)
+    tp1_price = strategy.position_avg_price - (atr * tp1_atr_mult)
+    tp2_price = strategy.position_avg_price - (atr * tp2_atr_mult)
+    
+    strategy.exit("TP1", "Short", qty_percent=tp1_qty_pct, limit=tp1_price, stop=sl_price)
+    strategy.exit("TP2", "Short", qty_percent=tp2_qty_pct, limit=tp2_price, stop=sl_price)
+    strategy.exit("TP3", "Short", trail_price=close, trail_offset=(atr * tp3_trail_atr), stop=sl_price)
+
+// =========================================================================
+// PLOTTING
+// =========================================================================
+plot(upper, color=color.blue, linewidth=1, title="Upper Band")
+plot(lower, color=color.blue, linewidth=1, title="Lower Band")
+plot(out, color=color.orange, linewidth=2, title="GPR Smoothed")

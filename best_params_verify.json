@@ -1,0 +1,10 @@
+{
+  "gpr_window": 25.0,
+  "length_scale": 1.0,
+  "sigma": 0.5,
+  "adx_threshold": 25.0,
+  "tp1_atr_mult": 2.5,
+  "tp2_atr_mult": 5.0,
+  "sl_atr_mult": 2.5,
+  "atr_period": 14.0
+}

@@ -1,0 +1,87 @@
+# GPR-A Trading Strategy Configuration
+
+# Data Settings
+data:
+  symbol: "TSLA"
+  start_date: "2023-01-01"
+  end_date: "2024-12-31"
+  interval: "1h"
+  resample: "4h"
+  validation:
+    min_rows: 100
+    check_quality: true
+
+# Strategy Parameters
+trading:
+  # Position sizing
+  position_size: 0.20  # 20% of equity per trade
+  init_cash: 10000.0
+  
+  # Commission and slippage
+  commission: 0.001  # 0.1% per trade
+  slippage: 0.0005   # 0.05% slippage
+  
+  # Trading direction (LONG ONLY)
+  direction: "longonly"
+  
+# GPR Indicator Parameters
+gpr:
+  window: 30
+  length_scale: 1.5
+  sigma: 1.0
+  kernel: "RBF"
+
+# ATR Parameters
+atr:
+  period: 14
+  tp1_mult: 2.0
+  tp2_mult: 4.0
+  tp3_mult: 6.0
+  sl_mult: 2.0
+  trailing_mult: 1.5
+
+# ADX Parameters
+adx:
+  period: 14
+  threshold: 20
+
+# MACD Parameters
+macd:
+  fast: 12
+  slow: 26
+  signal: 9
+
+# Grid Search Parameters
+optimization:
+  # Parallel workers (-1 = use all CPUs)
+  n_jobs: -1
+  
+  # Minimum annual return threshold (10%)
+  min_annual_return: 0.10
+  
+  # Number of top results to display
+  top_n: 10
+  
+  # Parameter ranges
+  param_grid:
+    gpr_window: [20, 25, 30, 35, 40]
+    length_scale: [1.0, 1.5, 2.0, 2.5]
+    sigma: [0.5, 1.0, 1.5]
+    adx_threshold: [15, 20, 25]
+    tp1_atr_mult: [1.5, 2.0, 2.5, 3.0]
+    tp2_atr_mult: [3.5, 4.0, 4.5, 5.0, 6.0]
+    sl_atr_mult: [1.5, 2.0, 2.5, 3.0]
+    atr_period: [10, 14, 20]
+
+# Output Settings
+output:
+  results_dir: "results"
+  save_trades: true
+  save_plots: true
+  format: "csv"
+
+# Logging
+logging:
+  level: "INFO"
+  progress_bar: true
+  verbose: true
