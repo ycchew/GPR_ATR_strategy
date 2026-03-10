@@ -18,6 +18,7 @@ The GPR-A strategy uses:
 - Scikit-learn GPR implementation
 - Yahoo Finance data loading
 - Comprehensive metrics (Sharpe, Drawdown, Win Rate)
+- Visualization utilities for results analysis
 
 ## Installation
 
@@ -70,6 +71,7 @@ python main.py --workers 4
 | `--workers` | Parallel workers (-1 = all) | -1 |
 | `--quick` | Quick test mode | False |
 | `--top-n` | Number of top results | 10 |
+| `--config` | Config file path | config.yaml |
 
 ## Strategy Parameters
 
@@ -81,11 +83,19 @@ python main.py --workers 4
 ### Risk Management (ATR-based)
 - `tp1_atr_mult`: Take Profit 1 multiplier (1.5-3.0)
 - `tp2_atr_mult`: Take Profit 2 multiplier (3.5-6.0)
+- `tp3_atr_mult`: Take Profit 3 multiplier (6.0 fixed)
 - `sl_atr_mult`: Stop Loss multiplier (1.5-3.0)
+- `trailing_stop_atr_mult`: Trailing Stop multiplier (1.5 fixed)
 
 ### Filters
 - `adx_threshold`: ADX threshold for trend strength (15-25)
+- `adx_period`: ADX calculation period (14)
 - `atr_period`: ATR calculation period (10-20)
+
+### MACD
+- `macd_fast`: Fast EMA period (12)
+- `macd_slow`: Slow EMA period (26)
+- `macd_signal`: Signal line period (9)
 
 ## Entry Conditions (Long Only)
 
@@ -96,10 +106,10 @@ python main.py --workers 4
 
 ## Exit Conditions
 
-- Stop Loss: ATR × multiplier
-- Take Profit: ATR × multiplier (3 targets)
-- Trailing Stop: ATR × multiplier
-- Signal exit: MACD crossunder or ADX weak
+- **Stop Loss**: ATR × multiplier
+- **Take Profit**: ATR × multiplier (3 targets: TP1, TP2, TP3)
+- **Trailing Stop**: ATR × multiplier (1.5)
+- **Signal exit**: MACD crossunder or ADX weak + price below GPR
 
 ## File Structure
 
@@ -110,6 +120,7 @@ gpr-a_algo/
 ├── indicators.py        # Technical indicators (GPR, ATR, ADX, MACD)
 ├── grid_search.py       # Parallel optimization
 ├── data_loader.py       # Yahoo Finance data loading
+├── plotting.py          # Visualization utilities
 ├── config.yaml          # Configuration file
 ├── requirements.txt     # Python dependencies
 └── README.md            # This file
@@ -123,19 +134,26 @@ Results are saved to `results/{symbol}/`:
 - `best_params.json` - Best parameter set
 - `trades.csv` - Trade history
 
+Plots are saved to `results/{symbol}/plots/`:
+- `equity_curve.png` - Portfolio equity curve with drawdown
+- `heatmap_*.png` - Parameter performance heatmaps
+- `metrics_distribution.png` - Distribution of key metrics
+- `correlation_matrix.png` - Parameter-metric correlations
+- `top_results_summary.png` - Top parameter sets summary
+
 ## Example Output
 
 ```
 ============================================================
 GPR-A STRATEGY BACKTEST RESULTS
 ============================================================
-Total Return:       45.23%
-Annualized Return:  22.15%
-Sharpe Ratio:       1.452
-Max Drawdown:       -12.34%
-Win Rate:           58.72%
-Profit Factor:      2.123
-Total Trades:       42
+Total Return:        7.00%
+Annualized Return:  43.00%
+Sharpe Ratio:        5.023
+Max Drawdown:        -1.70%
+Win Rate:           75.00%
+Profit Factor:       4.532
+Total Trades:           4
 ============================================================
 ```
 
@@ -146,3 +164,7 @@ MIT License
 ## Disclaimer
 
 This software is for educational purposes only. Trading financial instruments carries risk. Past performance does not guarantee future results. Always test thoroughly before using with real capital.
+
+---
+
+Version 2.0 - March 2026

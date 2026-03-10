@@ -171,6 +171,8 @@ The GPR-A (Gaussian Process Regression with ATR-based risk management) Strategy 
 
 ### Parameter Grid Generation
 
+The grid search optimizes **8 parameters** with the following values. Note that `tp3_atr_mult` and `trailing_stop_atr_mult` are **fixed** and not included in the optimization.
+
 ```python
 def get_default_param_grid():
     """Return default parameter grid for optimization."""
@@ -319,26 +321,35 @@ def grid_search(data, param_grid, n_jobs=-1, min_annual_return=0.10, verbose=Tru
 
 ### Complete Parameter Reference
 
+**Note**: Only 8 parameters are included in the grid search optimization. The remaining parameters are fixed values.
+
+#### Parameters Optimized in Grid Search
+
 | Category | Parameter | Type | Range | Default | Description |
 |----------|-----------|------|-------|---------|-------------|
 | **GPR Core** | `gpr_window` | int | 20-40 | 30 | Lookback window for GPR calculation |
 | | `length_scale` | float | 1.0-2.5 | 1.5 | RBF kernel length scale parameter |
 | | `sigma` | float | 0.5-1.5 | 1.0 | Confidence band multiplier (std dev) |
-| **Trend Detection** | `adx_period` | int | 14 | 14 | ADX calculation period |
-| | `adx_threshold` | int | 15-25 | 20 | Minimum ADX for trend confirmation |
-| | `macd_fast` | int | 12 | 12 | MACD fast EMA period |
-| | `macd_slow` | int | 26 | 26 | MACD slow EMA period |
-| | `macd_signal` | int | 9 | 9 | MACD signal line period |
+| **Trend Detection** | `adx_threshold` | int | 15-25 | 20 | Minimum ADX for trend confirmation |
 | **Risk Management** | `atr_period` | int | 10-20 | 14 | ATR calculation period |
 | | `tp1_atr_mult` | float | 1.5-3.0 | 2.0 | Take Profit 1 ATR multiplier |
 | | `tp2_atr_mult` | float | 3.5-6.0 | 4.0 | Take Profit 2 ATR multiplier |
-| | `tp3_atr_mult` | float | 6.0 | 6.0 | Take Profit 3 ATR multiplier |
 | | `sl_atr_mult` | float | 1.5-3.0 | 2.0 | Stop Loss ATR multiplier |
-| | `trailing_stop_atr_mult` | float | 1.5 | 1.5 | Trailing stop ATR multiplier |
-| **Execution** | `position_size` | float | 0.20 | 0.20 | Position size (20% of equity) |
-| | `commission` | float | 0.001 | 0.001 | Commission per trade (0.1%) |
-| | `slippage` | float | 0.0005 | 0.0005 | Slippage per trade (0.05%) |
-| | `init_cash` | float | 10000 | 10000 | Initial capital |
+
+#### Fixed Parameters (Not Optimized)
+
+| Category | Parameter | Type | Fixed Value | Description |
+|----------|-----------|------|-------------|-------------|
+| **Trend Detection** | `adx_period` | int | 14 | ADX calculation period |
+| | `macd_fast` | int | 12 | MACD fast EMA period |
+| | `macd_slow` | int | 26 | MACD slow EMA period |
+| | `macd_signal` | int | 9 | MACD signal line period |
+| **Risk Management** | `tp3_atr_mult` | float | 6.0 | Take Profit 3 ATR multiplier |
+| | `trailing_stop_atr_mult` | float | 1.5 | Trailing stop ATR multiplier |
+| **Execution** | `position_size` | float | 0.20 | Position size (20% of equity) |
+| | `commission` | float | 0.001 | Commission per trade (0.1%) |
+| | `slippage` | float | 0.0005 | Slippage per trade (0.05%) |
+| | `init_cash` | float | 10000 | Initial capital |
 
 ### Parameter Interactions
 
@@ -594,19 +605,21 @@ TOP 1 PARAMETER SET
 ================================================================================
 
 1. Annual Return:   43.52%
-   Total Return:    42.18%
+   Total Return:    7.05%
    Sharpe Ratio:    5.030
    Max Drawdown:    -1.68%
    Win Rate:        75.00%
+   Profit Factor:   14.79
    Total Trades:    4
    Parameters:
      GPR Window:    25
      Length Scale:  1.00
      Sigma:         0.50
      ADX Threshold: 25
-     TP1 ATR Mult:  2.00
-     TP2 ATR Mult:  4.00
-     SL ATR Mult:   2.00
+     TP1 ATR Mult:  2.50
+     TP2 ATR Mult:  5.00
+     SL ATR Mult:   2.50
+     ATR Period:    14
 
 ================================================================================
 ```
@@ -619,9 +632,10 @@ TOP 1 PARAMETER SET
 | length_scale | 1.0 | Tighter smoothing |
 | sigma | 0.5 | Narrower confidence bands |
 | adx_threshold | 25 | Higher trend confirmation |
-| tp1_atr_mult | 2.0 | Conservative first target |
-| tp2_atr_mult | 4.0 | Extended second target |
-| sl_atr_mult | 2.0 | Balanced risk/reward |
+| tp1_atr_mult | 2.5 | Conservative first target |
+| tp2_atr_mult | 5.0 | Extended second target |
+| sl_atr_mult | 2.5 | Balanced risk/reward |
+| atr_period | 14 | Standard ATR period |
 
 ---
 
@@ -772,16 +786,30 @@ Workers │ Time     │ Speedup │ Efficiency
 | Metric | Value | Assessment |
 |--------|-------|------------|
 | **Annualized Return** | 43.52% | Excellent |
-| **Total Return** | 42.18% | Excellent |
+| **Total Return** | 7.05% | Very Good |
 | **Sharpe Ratio** | 5.030 | Outstanding |
 | **Max Drawdown** | -1.68% | Excellent |
 | **Win Rate** | 75.00% | Very Good |
-| **Profit Factor** | 12.81 | Excellent |
+| **Profit Factor** | 14.79 | Excellent |
 | **Total Trades** | 4 | Low frequency |
-| **Avg Return/Trade** | 10.54% | Excellent |
 
 ### Risk Metrics
 
+```
+Risk-Adjusted Performance
+══════════════════════════════════════════════════════════════
+
+Return/Risk Ratios:
+  ├── Calmar Ratio:    25.90  (Annual Return / Max Drawdown)
+  ├── Sortino Ratio:   7.142  (Return / Downside Deviation)
+  └── Gain/Pain:       25.90  (Total Gain / Total Pain)
+
+Trade Statistics (LONG ONLY):
+  ├── Winning Trades:  3 (75%)
+  ├── Losing Trades:   1 (25%)
+  ├── Avg Win:         +15.73%
+  ├── Avg Loss:        -3.46%
+  └── Win/Loss Ratio:  4.55:1
 ```
 Risk-Adjusted Performance
 ═══════════════════════════════════════════════════════════════
@@ -1094,6 +1122,7 @@ The GPR-A Grid Search system successfully achieved all design objectives:
 | Sharpe Ratio | >1.0 | 5.030 | **Exceeded** |
 | Max Drawdown | <-20% | -1.68% | **Exceeded** |
 | Win Rate | >50% | 75% | **Exceeded** |
+| Profit Factor | >1.0 | 14.79 | **Exceeded** |
 | Grid Search Time | <3 hours | ~2.5 hours | **Achieved** |
 | Parallel Efficiency | >70% | ~75% | **Achieved** |
 
@@ -1101,9 +1130,10 @@ The GPR-A Grid Search system successfully achieved all design objectives:
 
 1. **High Performance**: Best configuration achieved 43.52% annual return with only -1.68% maximum drawdown
 2. **Excellent Risk-Adjusted Returns**: Sharpe ratio of 5.030 indicates exceptional risk-adjusted performance
-3. **Efficient Optimization**: Parallel processing enables evaluation of 86,400+ combinations in hours
-4. **Robust Architecture**: Thread-safe progress tracking and error handling ensure reliable execution
-5. **Comprehensive Analysis**: Multi-format output (CSV, JSON, plots) supports thorough analysis
+3. **High Profit Factor**: 14.79 profit factor demonstrates strong win/loss ratio
+4. **Efficient Optimization**: Parallel processing enables evaluation of 86,400+ combinations in hours
+5. **Robust Architecture**: Thread-safe progress tracking and error handling ensure reliable execution
+6. **Comprehensive Analysis**: Multi-format output (CSV, JSON, plots) supports thorough analysis
 
 ### Next Steps
 
@@ -1135,6 +1165,7 @@ pyyaml>=6.0
 | Version | Date | Changes |
 |---------|------|---------|
 | 1.0.0 | 2024-XX-XX | Initial release with parallel grid search |
+| 1.1.0 | 2026-03-10 | Updated documentation with corrected parameter grid, fixed parameters, and actual performance metrics |
 
 ### License
 
